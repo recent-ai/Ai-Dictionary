@@ -1,15 +1,11 @@
 "use client";
+
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { toast } from "sonner";
+import { UsernameField } from "@/components/auth/UsernameField";
 import { Button } from "@/components/ui/button";
-import {
-	Card,
-	CardContent,
-	CardDescription,
-	CardHeader,
-	CardTitle,
-} from "@/components/ui/card";
 import {
 	Field,
 	FieldDescription,
@@ -23,7 +19,7 @@ import { useAuth } from "./auth/AuthContext";
 /**
  * Renders a signup form UI that registers a new user and navigates to the home page on success.
  *
- * The form collects email, password and confirm-password fields, uses the app authentication
+ * The form collects a username, email, password, and confirmation, uses the app authentication
  * context to perform registration, and on successful signup redirects to "/". On registration failure
  * it displays a toast notification with the error message.
  *
@@ -42,16 +38,23 @@ export function SignupForm({
 
 	const { registerAction, loading } = useAuth();
 
-	const handleSubmit = async (e: React.FormEvent) => {
+	const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
 		e.preventDefault();
 		if (loading || submitting) return;
 		if (password.length < 8 || password !== confirmation) {
-			toast.error(password.length < 8 ? "Password must be at least 8 characters long." : "Passwords do not match.");
+			toast.error(
+				password.length < 8
+					? "Password must be at least 8 characters long."
+					: "Passwords do not match.",
+			);
 			return;
 		}
+		const username = String(
+			new FormData(e.currentTarget).get("username") ?? "",
+		);
 		setSubmitting(true);
 		try {
-			await registerAction(email, password);
+			await registerAction({ email, password, username });
 			router.push("/");
 		} catch (error) {
 			toast.error(error instanceof Error ? error.message : "Signup failed");
@@ -60,62 +63,68 @@ export function SignupForm({
 		}
 	};
 	return (
-		<div className={cn("flex flex-col gap-6", className)} {...props}>
-			<Card>
-				<CardHeader className="text-center">
-					<CardTitle className="text-xl">Create your account</CardTitle>
-					<CardDescription>
-						Enter your email below to create your account
-					</CardDescription>
-				</CardHeader>
-				<CardContent>
-					<form onSubmit={handleSubmit}>
-						<FieldGroup>
-							<Field>
-								<FieldLabel htmlFor="email">Email</FieldLabel>
-								<Input
-									id="email"
-									autoComplete="email"
-									type="email"
-									placeholder="m@example.com"
-									onChange={(e) => setEmail(e.target.value)}
-									required
-								/>
-							</Field>
-							<Field>
-								<Field className="grid grid-cols-2 gap-4">
-									<Field>
-										<FieldLabel htmlFor="password">Password</FieldLabel>
-										<Input
-											id="password"
-											autoComplete="new-password"
-											minLength={8}
-											type="password"
-											onChange={(e) => setPassword(e.target.value)}
-											required
-										/>
-									</Field>
-									<Field>
-										<FieldLabel htmlFor="confirm-password">
-											Confirm Password
-										</FieldLabel>
-										<Input id="confirm-password" type="password" autoComplete="new-password" minLength={8} value={confirmation} onChange={(e) => setConfirmation(e.target.value)} required />
-									</Field>
-								</Field>
-								<FieldDescription>
-									Must be at least 8 characters long.
-								</FieldDescription>
-							</Field>
-							<Field>
-								<Button type="submit" disabled={loading || submitting}>{submitting ? "Creating account…" : "Create Account"}</Button>
-								<FieldDescription className="text-center">
-									Already have an account? <a href="/login">Sign in</a>
-								</FieldDescription>
-							</Field>
-						</FieldGroup>
-					</form>
-				</CardContent>
-			</Card>
+		<div className={cn("space-y-5", className)} {...props}>
+			<form onSubmit={handleSubmit}>
+				<FieldGroup className="gap-5">
+					<UsernameField />
+					<Field className="gap-2">
+						<FieldLabel htmlFor="email">Email</FieldLabel>
+						<Input
+							id="email"
+							name="email"
+							autoComplete="email"
+							type="email"
+							className="h-11 rounded-lg"
+							onChange={(e) => setEmail(e.target.value)}
+							required
+						/>
+					</Field>
+					<Field className="gap-2">
+						<FieldLabel htmlFor="password">Password</FieldLabel>
+						<Input
+							id="password"
+							name="password"
+							autoComplete="new-password"
+							type="password"
+							className="h-11 rounded-lg"
+							minLength={8}
+							aria-describedby="password-hint"
+							onChange={(e) => setPassword(e.target.value)}
+							required
+						/>
+						<FieldDescription id="password-hint">
+							Use at least 8 characters.
+						</FieldDescription>
+					</Field>
+					<Field className="gap-2">
+						<FieldLabel htmlFor="confirm-password">Confirm password</FieldLabel>
+						<Input
+							id="confirm-password"
+							name="confirm-password"
+							type="password"
+							autoComplete="new-password"
+							className="h-11 rounded-lg"
+							minLength={8}
+							value={confirmation}
+							onChange={(e) => setConfirmation(e.target.value)}
+							required
+						/>
+					</Field>
+					<Button
+						className="h-11 w-full rounded-lg bg-indigo-600 text-white hover:bg-indigo-700"
+						type="submit"
+						disabled={loading || submitting}
+					>
+						{submitting ? "Creating account…" : "Create account"}
+					</Button>
+				</FieldGroup>
+			</form>
+			<FieldDescription>
+				Already have an account?{" "}
+				<Link className="font-semibold text-brand" href="/login">
+					Sign in
+				</Link>
+			</FieldDescription>
 		</div>
 	);
 }

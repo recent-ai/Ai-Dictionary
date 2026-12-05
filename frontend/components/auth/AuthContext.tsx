@@ -3,28 +3,24 @@
 import { createContext, useContext, useEffect, useState } from "react";
 import { toast } from "sonner";
 import {
+	type Account,
 	ApiRequestError,
 	getCurrentUser,
 	handleSignup,
 	loginUser,
 	logoutUser,
+	type RegisterPayload,
+	updateUsername,
 } from "@/lib/api";
 
-interface User {
-	id: string;
-	email: string;
-	is_active: boolean;
-	is_superuser: boolean;
-	is_verified: boolean;
-}
-
 interface AuthContextType {
-	user: User | null;
+	user: Account | null;
 	loading: boolean;
-	refreshSession: () => Promise<User | null>;
-	loginAction: (email: string, password: string) => Promise<void>;
+	refreshSession: () => Promise<Account | null>;
+	loginAction: (identifier: string, password: string) => Promise<void>;
 	logoutAction: () => Promise<void>;
-	registerAction: (email: string, password: string) => Promise<void>;
+	registerAction: (payload: RegisterPayload) => Promise<void>;
+	setUsername: (username: string) => Promise<void>;
 }
 // Creating Auth Context
 const AuthContext = createContext<AuthContextType | null>(null);
@@ -39,7 +35,7 @@ const AuthContext = createContext<AuthContextType | null>(null);
  * @returns A React context provider element that supplies authentication state and actions to its children
  */
 export function AuthProvider({ children }: { children: React.ReactNode }) {
-	const [user, setUser] = useState<User | null>(null);
+	const [user, setUser] = useState<Account | null>(null);
 	const [loading, setLoading] = useState(true);
 
 	useEffect(() => {
@@ -58,12 +54,12 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 		restoreSession();
 	}, []);
 
-	async function loginAction(email: string, password: string) {
+	async function loginAction(identifier: string, password: string) {
 		setLoading(true);
 		try {
 			console.log("loginAction called in AuthProvider");
 			await loginUser({
-				username: email,
+				username: identifier,
 				password: password,
 			});
 			const currUser = await getCurrentUser();
@@ -73,9 +69,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 		}
 	}
 
-	async function refreshSession(): Promise<User | null> {
+	async function refreshSession(): Promise<Account | null> {
 		try {
-			const currUser = (await getCurrentUser()) as User;
+			const currUser = await getCurrentUser();
 			setUser(currUser);
 			return currUser;
 		} catch (error) {
@@ -98,25 +94,21 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 		}
 	}
 
-	async function registerAction(email: string, password: string) {
+	async function registerAction(payload: RegisterPayload) {
+		await handleSignup(payload);
 		try {
-			console.log("registerAction called in AuthProvider");
-			await handleSignup({ email, password });
-		} catch (error) {
-			toast.error(
-				error instanceof Error ? error.message : "Registration failed",
-			);
-			console.log("Registration failed in AuthProvider", error);
-			throw error;
-		}
-		try {
-			await loginAction(email, password);
+			await loginAction(payload.email, payload.password);
 		} catch (loginError) {
 			toast.error(
 				"Registration succeeded, but auto-login failed. Please log in manually.",
 			);
 			console.log("Auto-login failed after registration", loginError);
 		}
+	}
+
+	async function setUsername(username: string) {
+		const updated = await updateUsername(username);
+		setUser((current) => (current?.id === updated.id ? updated : current));
 	}
 	return (
 		<AuthContext.Provider
@@ -127,6 +119,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 				loginAction,
 				logoutAction,
 				registerAction,
+				setUsername,
 			}}
 		>
 			{children}

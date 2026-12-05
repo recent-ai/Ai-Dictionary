@@ -1,18 +1,26 @@
 import logging
 import os
 import uuid
+from contextlib import asynccontextmanager
 
-from fastapi import Depends, Request
+from fastapi import Depends, HTTPException, Request
+from fastapi.security import OAuth2PasswordRequestForm
 from fastapi_users import BaseUserManager, FastAPIUsers, UUIDIDMixin, models
 from fastapi_users.authentication import (
     AuthenticationBackend,
     CookieTransport,
     JWTStrategy,
 )
-from fastapi_users_db_sqlalchemy import SQLAlchemyUserDatabase
 from fastapi_users.exceptions import InvalidPasswordException
+from sqlalchemy.exc import IntegrityError
 
-from backend.services.authentication.dbs import User, get_user_db
+from backend.services.authentication.dbs import (
+    USERNAME_INDEX,
+    AccountDatabase,
+    User,
+    get_user_db,
+)
+from backend.services.authentication.schema import UserCreate, UserUpdate
 
 logger = logging.getLogger(__name__)
 
@@ -55,8 +63,64 @@ else:
 
 
 class UserManager(UUIDIDMixin, BaseUserManager[User, uuid.UUID]):
+    user_db: AccountDatabase
     reset_password_token_secret = SECRET
     verification_token_secret = SECRET
+
+    async def authenticate(self, credentials: OAuth2PasswordRequestForm) -> User | None:
+        identifier = credentials.username.strip()
+        if "@" in identifier:
+            credentials.username = identifier
+            return await super().authenticate(credentials)
+
+        user = await self.user_db.get_by_username(identifier)
+        if user is None:
+            # Match the email login path's work for an unknown account.
+            self.password_helper.hash(credentials.password)
+            return None
+
+        verified, upgraded_hash = self.password_helper.verify_and_update(
+            credentials.password, user.hashed_password
+        )
+        if not verified:
+            return None
+        if upgraded_hash is not None:
+            await self.user_db.update(user, {"hashed_password": upgraded_hash})
+        return user
+
+    @asynccontextmanager
+    async def _handle_username_conflict(self):
+        try:
+            yield
+        except IntegrityError as error:
+            if (
+                getattr(error.orig.__cause__, "constraint_name", None)
+                != USERNAME_INDEX.name
+            ):
+                raise
+            await self.user_db.session.rollback()
+            raise HTTPException(
+                status_code=409, detail="That username is already taken."
+            ) from error
+
+    async def create(
+        self,
+        user_create: UserCreate,
+        safe: bool = False,
+        request: Request | None = None,
+    ) -> User:
+        async with self._handle_username_conflict():
+            return await super().create(user_create, safe=safe, request=request)
+
+    async def update(
+        self,
+        user_update: UserUpdate,
+        user: User,
+        safe: bool = False,
+        request: Request | None = None,
+    ) -> User:
+        async with self._handle_username_conflict():
+            return await super().update(user_update, user, safe=safe, request=request)
 
     async def validate_password(self, password: str, user) -> None:
         if len(password) < 8:
@@ -72,7 +136,7 @@ class UserManager(UUIDIDMixin, BaseUserManager[User, uuid.UUID]):
     # so there is nothing to implement here until an email sender exists.
 
 
-async def get_user_manager(user_db: SQLAlchemyUserDatabase = Depends(get_user_db)):  # noqa: B008
+async def get_user_manager(user_db: AccountDatabase = Depends(get_user_db)):  # noqa: B008
     """
     Provide a UserManager instance for dependency injection.
 
@@ -115,3 +179,4 @@ auth_backend = AuthenticationBackend(
 fastapi_users = FastAPIUsers[User, uuid.UUID](get_user_manager, [auth_backend])
 
 current_active_user = fastapi_users.current_user(active=True)
+optional_active_user = fastapi_users.current_user(active=True, optional=True)

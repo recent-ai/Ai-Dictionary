@@ -1,16 +1,10 @@
 "use client";
 
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
-import {
-	Card,
-	CardContent,
-	CardDescription,
-	CardHeader,
-	CardTitle,
-} from "@/components/ui/card";
 import {
 	Field,
 	FieldDescription,
@@ -22,7 +16,7 @@ import { cn } from "@/lib/utils";
 import { useAuth } from "./auth/AuthContext";
 
 /**
- * Render the supported email/password login flow with a pending submit state.
+ * Sign in with a username or email and password.
  *
  * The form invokes the app's authentication flow when submitted and navigates to the root path on successful login.
  *
@@ -37,17 +31,17 @@ export function LoginForm({
 	const router = useRouter(); //Simple Router Hook for redirecting after successful login
 	const { loginAction, loading } = useAuth();
 
-	async function handleLoginSubmit(e: React.FormEvent) {
+	async function handleLoginSubmit(e: React.FormEvent<HTMLFormElement>) {
 		e.preventDefault();
 		if (loading || submitting) return;
 		setLoad(true);
 
-		const form = e.target as HTMLFormElement;
-		const username = form.email.value;
-		const password = form.password.value;
+		const form = new FormData(e.currentTarget);
+		const identifier = String(form.get("identifier") ?? "").trim();
+		const password = String(form.get("password") ?? "");
 
 		try {
-			await loginAction(username, password);
+			await loginAction(identifier, password);
 			router.push("/");
 		} catch (error) {
 			toast.error(error instanceof Error ? error.message : "Login failed");
@@ -57,42 +51,48 @@ export function LoginForm({
 	}
 
 	return (
-		<div className={cn("flex flex-col gap-6", className)} {...props}>
-			<Card>
-				<CardHeader className="text-center">
-					<CardTitle className="text-xl">Welcome back</CardTitle>
-					<CardDescription>
-						Sign in with your email and password
-					</CardDescription>
-				</CardHeader>
-				<CardContent>
-					<form onSubmit={handleLoginSubmit}>
-						<FieldGroup>
-							<Field>
-								<FieldLabel htmlFor="email">Email</FieldLabel>
-								<Input
-									id="email"
-									autoComplete="email"
-									type="email"
-									placeholder="m@example.com"
-									required
-								/>
-							</Field>
-							<Field>
-								<FieldLabel htmlFor="password">Password</FieldLabel>
-								<Input id="password" autoComplete="current-password" type="password" required />
-							</Field>
-							<Field>
-				<Button type="submit" disabled={loading || submitting}>{submitting ? "Signing in..." : "Login"}</Button>
-								<FieldDescription className="text-center">
-									Don&apos;t have an account? <a href="/signup">Sign up</a>
-								</FieldDescription>
-							</Field>
-						</FieldGroup>
-					</form>
-				</CardContent>
-			</Card>
-
+		<div className={cn("space-y-5", className)} {...props}>
+			<form onSubmit={handleLoginSubmit}>
+				<FieldGroup className="gap-5">
+					<Field className="gap-2">
+						<FieldLabel htmlFor="identifier">Username or email</FieldLabel>
+						<Input
+							id="identifier"
+							name="identifier"
+							autoComplete="username"
+							autoCapitalize="none"
+							spellCheck={false}
+							type="text"
+							className="h-11 rounded-lg"
+							required
+						/>
+					</Field>
+					<Field className="gap-2">
+						<FieldLabel htmlFor="password">Password</FieldLabel>
+						<Input
+							id="password"
+							name="password"
+							autoComplete="current-password"
+							type="password"
+							className="h-11 rounded-lg"
+							required
+						/>
+					</Field>
+					<Button
+						className="h-11 w-full rounded-lg bg-indigo-600 text-white hover:bg-indigo-700"
+						type="submit"
+						disabled={loading || submitting}
+					>
+						{submitting ? "Signing in..." : "Sign in"}
+					</Button>
+				</FieldGroup>
+			</form>
+			<FieldDescription>
+				New here?{" "}
+				<Link className="font-semibold text-brand" href="/signup">
+					Create an account
+				</Link>
+			</FieldDescription>
 		</div>
 	);
 }

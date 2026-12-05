@@ -131,9 +131,12 @@ export default function Navbar() {
 					) : null}
 					{!loading && user ? (
 						<div className="flex items-center gap-3">
-							<span className="max-w-[12rem] truncate text-sm text-muted-foreground">
-								{user.email}
-							</span>
+							<Link
+								href="/account"
+								className="max-w-[12rem] truncate text-sm text-muted-foreground hover:text-foreground"
+							>
+								{user.username || "Set username"}
+							</Link>
 							<Button
 								variant="outline"
 								size="sm"
@@ -195,9 +198,13 @@ export default function Navbar() {
 							) : null}
 							{!loading && user ? (
 								<div className="flex flex-col gap-2">
-									<span className="truncate text-sm text-muted-foreground">
-										{user.email}
-									</span>
+									<Link
+										href="/account"
+										onClick={() => setIsOpen(false)}
+										className="truncate text-sm text-muted-foreground hover:text-foreground"
+									>
+										{user.username || "Set username"}
+									</Link>
 									<Button
 										variant="outline"
 										size="sm"

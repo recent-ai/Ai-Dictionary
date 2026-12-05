@@ -2,6 +2,7 @@ import { ArrowLeft, ArrowRight, ArrowUpRight, Clock } from "lucide-react";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ArticleBody } from "@/components/article/ArticleBody";
+import { LikeButton } from "@/components/article/LikeButton";
 import { TableOfContents } from "@/components/article/TableOfContents";
 import { BookmarkButton } from "@/components/bookmarks/BookmarkButton";
 import { Footer } from "@/components/Footer";
@@ -192,8 +193,7 @@ export default async function BlogPostPage({ params }: PageProps) {
 									{metaRows}
 								</p>
 							) : null}
-							{/* The bookmark is the one action on the page, so it sits with
-							    the metadata rather than floating over the prose. */}
+							<LikeButton postId={post.id} />
 							<BookmarkButton postId={post.id} />
 						</div>
 
