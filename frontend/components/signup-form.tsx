@@ -1,7 +1,6 @@
 "use client";
 
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { toast } from "sonner";
 import { UsernameField } from "@/components/auth/UsernameField";
@@ -15,28 +14,19 @@ import {
 import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
 import { useAuth } from "./auth/AuthContext";
+import { authHref, useAuthReturn } from "./auth/auth-navigation";
 
-/**
- * Renders a signup form UI that registers a new user and navigates to the home page on success.
- *
- * The form collects a username, email, password, and confirmation, uses the app authentication
- * context to perform registration, and on successful signup redirects to "/". On registration failure
- * it displays a toast notification with the error message.
- *
- * @param props - Standard div element props; `className` may be provided to style the outer container.
- * @returns A JSX element containing the signup form and related descriptions/links.
- */
 export function SignupForm({
 	className,
 	...props
 }: React.ComponentProps<"div">) {
-	const router = useRouter();
 	const [email, setEmail] = useState("");
 	const [password, setPassword] = useState("");
 	const [confirmation, setConfirmation] = useState("");
 	const [submitting, setSubmitting] = useState(false);
 
-	const { registerAction, loading } = useAuth();
+	const { user, registerAction, loading } = useAuth();
+	const returnTo = useAuthReturn(!loading && Boolean(user));
 
 	const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
 		e.preventDefault();
@@ -55,7 +45,6 @@ export function SignupForm({
 		setSubmitting(true);
 		try {
 			await registerAction({ email, password, username });
-			router.push("/");
 		} catch (error) {
 			toast.error(error instanceof Error ? error.message : "Signup failed");
 		} finally {
@@ -121,7 +110,10 @@ export function SignupForm({
 			</form>
 			<FieldDescription>
 				Already have an account?{" "}
-				<Link className="font-semibold text-brand" href="/login">
+				<Link
+					className="font-semibold text-brand"
+					href={authHref("/login", returnTo)}
+				>
 					Sign in
 				</Link>
 			</FieldDescription>

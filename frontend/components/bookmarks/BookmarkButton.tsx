@@ -3,6 +3,7 @@
 import { Bookmark } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useAuth } from "@/components/auth/AuthContext";
+import { authHref } from "@/components/auth/auth-navigation";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { useBookmarks } from "./BookmarksContext";
@@ -52,7 +53,8 @@ export function BookmarkButton({ postId }: { postId: string }) {
 			aria-pressed={saved}
 			onClick={() => {
 				if (!user) {
-					router.push("/login");
+					const { pathname, search, hash } = window.location;
+					router.push(authHref("/login", pathname + search + hash));
 					return;
 				}
 				void toggle(postId);

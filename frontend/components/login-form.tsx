@@ -1,7 +1,6 @@
 "use client";
 
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -14,22 +13,16 @@ import {
 import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
 import { useAuth } from "./auth/AuthContext";
+import { authHref, useAuthReturn } from "./auth/auth-navigation";
 
-/**
- * Sign in with a username or email and password.
- *
- * The form invokes the app's authentication flow when submitted and navigates to the root path on successful login.
- *
- * @returns The JSX element for the login UI
- */
 export function LoginForm({
 	className,
 	...props
 }: React.ComponentProps<"div">) {
 	const [submitting, setLoad] = useState(false);
 
-	const router = useRouter(); //Simple Router Hook for redirecting after successful login
-	const { loginAction, loading } = useAuth();
+	const { user, loginAction, loading } = useAuth();
+	const returnTo = useAuthReturn(!loading && Boolean(user));
 
 	async function handleLoginSubmit(e: React.FormEvent<HTMLFormElement>) {
 		e.preventDefault();
@@ -42,7 +35,6 @@ export function LoginForm({
 
 		try {
 			await loginAction(identifier, password);
-			router.push("/");
 		} catch (error) {
 			toast.error(error instanceof Error ? error.message : "Login failed");
 		} finally {
@@ -89,7 +81,10 @@ export function LoginForm({
 			</form>
 			<FieldDescription>
 				New here?{" "}
-				<Link className="font-semibold text-brand" href="/signup">
+				<Link
+					className="font-semibold text-brand"
+					href={authHref("/signup", returnTo)}
+				>
 					Create an account
 				</Link>
 			</FieldDescription>

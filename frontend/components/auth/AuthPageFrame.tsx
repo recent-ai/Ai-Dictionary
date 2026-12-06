@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { Suspense } from "react";
 
 export function AuthPageFrame({
 	title,
@@ -44,7 +45,7 @@ export function AuthPageFrame({
 						className="rule-accent pointer-events-none absolute inset-x-3 top-0 h-px"
 						aria-hidden="true"
 					/>
-					{children}
+					<Suspense>{children}</Suspense>
 				</div>
 			</main>
 		</div>
