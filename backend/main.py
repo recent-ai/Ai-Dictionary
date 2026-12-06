@@ -8,7 +8,6 @@ from fastapi.middleware.cors import CORSMiddleware
 
 load_dotenv()
 
-from backend.services.authentication.auth import lifespan  # noqa: E402
 from backend.services.authentication.auth import router as auth_router  # noqa: E402
 from backend.services.bookmarks.router import router as bookmarks_router  # noqa: E402
 from backend.services.likes.router import router as likes_router  # noqa: E402
@@ -31,7 +30,7 @@ ALLOWED_ORIGINS = [
 ]
 
 
-app = FastAPI(lifespan=lifespan)
+app = FastAPI()
 
 app.add_middleware(
     CORSMiddleware,

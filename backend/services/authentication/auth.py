@@ -1,8 +1,6 @@
-from contextlib import asynccontextmanager
+from fastapi import APIRouter, Depends
 
-from fastapi import APIRouter, Depends, FastAPI
-
-from backend.services.authentication.dbs import User, create_db_and_tables
+from backend.services.authentication.dbs import User
 from backend.services.authentication.schema import UserCreate, UserRead, UserUpdate
 from backend.services.authentication.users import (
     auth_backend,
@@ -11,16 +9,8 @@ from backend.services.authentication.users import (
 )
 
 
-@asynccontextmanager
-async def lifespan(app: FastAPI):
-    await create_db_and_tables()
-    yield
-
-
 router = APIRouter()
 
-
-# app = FastAPI(lifespan=lifespan)
 
 router.include_router(
     fastapi_users.get_auth_router(auth_backend), prefix="/auth/cookie", tags=["auth"]

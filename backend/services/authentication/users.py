@@ -15,7 +15,7 @@ from fastapi_users.exceptions import InvalidPasswordException
 from sqlalchemy.exc import IntegrityError
 
 from backend.services.authentication.dbs import (
-    USERNAME_INDEX,
+    USERNAME_INDEX_NAME,
     AccountDatabase,
     User,
     get_user_db,
@@ -95,7 +95,7 @@ class UserManager(UUIDIDMixin, BaseUserManager[User, uuid.UUID]):
         except IntegrityError as error:
             if (
                 getattr(error.orig.__cause__, "constraint_name", None)
-                != USERNAME_INDEX.name
+                != USERNAME_INDEX_NAME
             ):
                 raise
             await self.user_db.session.rollback()

@@ -13,13 +13,13 @@ import { createClient } from "@/lib/supabase/client";
  * rows from the public table — no service key on either side, and the ids can
  * only ever be the signed-in user's.
  *
- * One query for every id rather than one per post. Ids whose posts have since
- * been deleted, hidden, or migrated away simply don't come back and drop out of
- * the list.
+ * Fetch in batches to stay within PostgREST's URL and row limits. Deleted or
+ * hidden posts drop out of the list.
  */
 
 const SAVED_COLUMNS =
 	"id, slug, title, summary, description, source_name, difficulty, published_at, created_at";
+const SAVED_POSTS_BATCH_SIZE = 100;
 
 type SavedRow = {
 	id: string;
@@ -64,21 +64,24 @@ export function useSavedPosts(postIds: string[], enabled: boolean) {
 		const supabase = createClient();
 		void (async () => {
 			try {
-				const { data, error: queryError } = await supabase
-					.from("posts")
-					.select(SAVED_COLUMNS)
-					.in("id", ids)
-					.eq("is_old_post", false);
+				const results: SavedRow[] = [];
+				for (
+					let offset = 0;
+					offset < ids.length;
+					offset += SAVED_POSTS_BATCH_SIZE
+				) {
+					const batch = ids.slice(offset, offset + SAVED_POSTS_BATCH_SIZE);
+					const { data, error: queryError } = await supabase
+						.from("posts")
+						.select(SAVED_COLUMNS)
+						.in("id", batch)
+						.eq("is_old_post", false);
 
-				if (cancelled) {
-					return;
+					if (cancelled) return;
+					if (queryError) throw queryError;
+					if (data) results.push(...data);
 				}
-				if (queryError) {
-					console.error("Failed to load saved posts", queryError);
-					setError("Could not load the saved posts.");
-				} else {
-					setRows(data ?? []);
-				}
+				setRows(results);
 			} catch (queryError) {
 				if (cancelled) {
 					return;

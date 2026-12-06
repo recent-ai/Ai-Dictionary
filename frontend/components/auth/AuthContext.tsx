@@ -1,6 +1,6 @@
 "use client";
 
-import { createContext, useContext, useEffect, useState } from "react";
+import { createContext, useContext, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import {
 	type Account,
@@ -37,24 +37,32 @@ const AuthContext = createContext<AuthContextType | null>(null);
 export function AuthProvider({ children }: { children: React.ReactNode }) {
 	const [user, setUser] = useState<Account | null>(null);
 	const [loading, setLoading] = useState(true);
+	const authGeneration = useRef(0);
 
 	useEffect(() => {
+		const generation = authGeneration.current;
+		let cancelled = false;
+		const isCurrent = () => !cancelled && authGeneration.current === generation;
+
 		const restoreSession = async () => {
 			try {
-				setLoading(true);
 				const currUser = await getCurrentUser();
-				setUser(currUser);
+				if (isCurrent()) setUser(currUser);
 			} catch {
 				// Silently fail - this is expected for users without an active session
-				setUser(null);
+				if (isCurrent()) setUser(null);
 			} finally {
-				setLoading(false);
+				if (isCurrent()) setLoading(false);
 			}
 		};
 		restoreSession();
+		return () => {
+			cancelled = true;
+		};
 	}, []);
 
 	async function loginAction(identifier: string, password: string) {
+		let generation = authGeneration.current;
 		setLoading(true);
 		try {
 			console.log("loginAction called in AuthProvider");
@@ -62,19 +70,23 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 				username: identifier,
 				password: password,
 			});
+			generation = ++authGeneration.current;
 			const currUser = await getCurrentUser();
-			setUser(currUser);
+			if (authGeneration.current === generation) setUser(currUser);
 		} finally {
-			setLoading(false);
+			if (authGeneration.current === generation) setLoading(false);
 		}
 	}
 
 	async function refreshSession(): Promise<Account | null> {
+		const generation = authGeneration.current;
 		try {
 			const currUser = await getCurrentUser();
+			if (authGeneration.current !== generation) return null;
 			setUser(currUser);
 			return currUser;
 		} catch (error) {
+			if (authGeneration.current !== generation) return null;
 			if (error instanceof ApiRequestError && error.status === 401) {
 				setUser(null);
 				return null;
@@ -86,7 +98,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 	async function logoutAction() {
 		try {
 			await logoutUser();
+			authGeneration.current += 1;
 			setUser(null);
+			setLoading(false);
 		} catch (error) {
 			toast.error(error instanceof Error ? error.message : "Logout failed");
 			console.error("Logout failed in AuthProvider", error);
@@ -107,8 +121,11 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 	}
 
 	async function setUsername(username: string) {
+		const generation = authGeneration.current;
 		const updated = await updateUsername(username);
-		setUser((current) => (current?.id === updated.id ? updated : current));
+		if (authGeneration.current === generation) {
+			setUser((current) => (current?.id === updated.id ? updated : current));
+		}
 	}
 	return (
 		<AuthContext.Provider

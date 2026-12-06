@@ -8,27 +8,15 @@ from fastapi_users_db_sqlalchemy import (
     SQLAlchemyBaseUserTableUUID,
     SQLAlchemyUserDatabase,
 )
-from sqlalchemy import (
-    DDL,
-    DateTime,
-    ForeignKey,
-    Index,
-    String,
-    event,
-    func,
-    inspect,
-    select,
-    text,
-)
+from sqlalchemy import DateTime, ForeignKey, String, func, select
 from sqlalchemy.dialects.postgresql import UUID
-from sqlalchemy.engine import Connection
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
-from backend.services.authentication.config import account_database_url
+from backend.services.authentication.config import account_database_config
 
 load_dotenv()
 
-DATABASE_URL = account_database_url()
+account_db = account_database_config()
 
 
 class Base(DeclarativeBase):
@@ -39,7 +27,7 @@ class User(SQLAlchemyBaseUserTableUUID, Base):
     username: Mapped[str | None] = mapped_column(String(32))
 
 
-USERNAME_INDEX = Index("uq_user_username", func.lower(User.username), unique=True)
+USERNAME_INDEX_NAME = "uq_user_username"
 
 
 class AccountDatabase(SQLAlchemyUserDatabase[User, uuid.UUID]):
@@ -92,38 +80,11 @@ class LikedPost(Base):
     )
 
 
-# Account tables can share a database with Supabase. Only the API exposes likes.
-event.listen(
-    LikedPost.__table__,
-    "after_create",
-    DDL("ALTER TABLE %(fullname)s ENABLE ROW LEVEL SECURITY"),
+engine = create_async_engine(
+    account_db.url,
+    connect_args=account_db.connect_args,
 )
-
-
-engine = create_async_engine(DATABASE_URL)
 async_session_maker = async_sessionmaker(engine, expire_on_commit=False)
-
-
-def _prepare_account_schema(conn: Connection) -> None:
-    Base.metadata.create_all(conn)
-    schema = inspect(conn)
-    if not any(
-        column["name"] == "username"
-        for column in schema.get_columns(User.__tablename__)
-    ):
-        conn.execute(text('ALTER TABLE "user" ADD COLUMN username VARCHAR(32)'))
-    if not any(
-        index["name"] == USERNAME_INDEX.name
-        for index in schema.get_indexes(User.__tablename__)
-    ):
-        USERNAME_INDEX.create(conn)
-
-
-async def create_db_and_tables():
-    async with engine.begin() as conn:
-        # Serialize the schema upgrade when multiple API processes start together.
-        await conn.execute(text("SELECT pg_advisory_xact_lock(761924310541720001)"))
-        await conn.run_sync(_prepare_account_schema)
 
 
 async def get_async_session() -> AsyncGenerator[AsyncSession, None]:

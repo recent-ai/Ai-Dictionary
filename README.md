@@ -26,7 +26,7 @@ You do not need to run all three to work on the site. Start with the frontend, t
 
 ### Multi-source ingestion
 
-The backend has a separate adapter for each source, so feeds and APIs can be normalized into the same record format before they enter the pipeline. Active trigger sources are arXiv, GitHub Trending, AI-filtered Hacker News, and official lab blogs. As described in [Plan.md](Plan.md#why-the-source-list-changed), NewsAPI, MarkTechPost, and Product Hunt are retired from ingestion: they provide too much unrelated news, already-processed reporting, or too little product detail.
+The backend has a separate adapter for each source, so feeds and APIs can be normalized into the same record format before they enter the pipeline. Active trigger sources are arXiv, GitHub Trending, AI-filtered Hacker News, and official lab blogs. We retired NewsAPI, MarkTechPost, and Product Hunt because they provide too much unrelated news, already-processed reporting, or too little product detail.
 
 ### Queued article processing
 
@@ -79,7 +79,7 @@ The adapter layer handles source-specific fetching and normalization. The proces
 
 For local development, you will need:
 
-- Node.js 20.9 or later and pnpm
+- Node.js 22 or later and pnpm
 - Python 3.12.5 and [uv](https://docs.astral.sh/uv/)
 - [Supabase CLI](https://supabase.com/docs/guides/cli) and Docker, for local database development
 
@@ -116,6 +116,14 @@ AUTH_SECRET=replace-with-a-random-secret-of-at-least-32-bytes
 DATABASE_URL=postgresql+asyncpg://postgres:your-password@localhost:5432/postgres
 ```
 
+Apply the [account schema migration](supabase/migrations/20261205173000_manage_account_tables.sql) before starting the API. If `DATABASE_URL` points to your local Supabase PostgreSQL database on port 54322, start Supabase and run `supabase migration up` from the repository root. If accounts use a separate PostgreSQL database, apply the same file there as the table owner:
+
+```bash
+psql "postgresql://postgres:your-password@localhost:5432/postgres" --single-transaction --set ON_ERROR_STOP=1 --file supabase/migrations/20261205173000_manage_account_tables.sql
+```
+
+Use the database from `DATABASE_URL` with the `postgresql://` prefix for `psql`. The migration preserves existing accounts, bookmarks, and likes. The backend uses the table owner's connection so it can access those rows after row-level security is enabled.
+
 Install dependencies and run the API from the repository root:
 
 ```bash
@@ -125,7 +133,7 @@ uv run --project backend uvicorn backend.main:app --reload
 
 The API is available at [http://localhost:8000](http://localhost:8000). Use `localhost` for both the frontend and API during development so the session cookie stays on the same site. Development uses an HTTP-compatible `SameSite=Lax` cookie; production uses `Secure` and `SameSite=None` and requires HTTPS.
 
-Accounts and bookmarks use a separate PostgreSQL database, configured by `DATABASE_URL`. Provision that database before starting the API. The existing startup hook creates missing account tables; changing their schema requires a separate versioned migration process. `DB_HOST`, `DB_PORT`, `DB_USER`, `DB_NAME`, and `DB_PASSWORD` are also supported when a URL is unavailable. Passwords with special characters work through those individual variables. The account database defaults to port 5432; local Supabase uses 54322. A PostgreSQL URL with `sslmode` is translated for the asyncpg driver.
+The API uses `DATABASE_URL` for accounts, bookmarks, and likes. `DB_HOST`, `DB_PORT`, `DB_USER`, `DB_NAME`, and `DB_PASSWORD` are also supported when a URL is unavailable. Passwords with special characters work through those individual variables. The account database defaults to port 5432; local Supabase uses 54322. A PostgreSQL URL with `sslmode` is translated for the asyncpg driver.
 
 Generate `AUTH_SECRET` with `python -c "import secrets; print(secrets.token_urlsafe(48))"`. Production refuses missing or short signing secrets. Keep the Supabase server key exclusively in backend/worker configuration. Public frontend variables accept only publishable or legacy anon keys, and the build rejects server keys before bundling them.
 
@@ -139,17 +147,15 @@ From the repository root, the ingestion runner fetches items from its configured
 uv run --project backend python -m backend.services.ingestion.runner
 ```
 
-The LangGraph workflow processes queued records and writes completed articles:
+The LangGraph workflow processes queued records and writes completed articles. Before running it, set `SUPABASE_URL`, `SUPABASE_KEY`, `GROQ_API_KEY`, `GOOGLE_API_KEY` (Gemini embeddings), and `TAVILY_API_KEY` in `langgraph_bot/.env` or export them in your shell. The worker checks for missing credentials before claiming work.
 
 ```bash
 uv run --project langgraph_bot python -m langgraph_bot.main
 ```
 
-Both applications need their required Supabase and provider credentials in the environment. The worker requires `GROQ_API_KEY`, `GOOGLE_API_KEY` (Gemini embeddings), and `TAVILY_API_KEY` as well as the Supabase server configuration. It validates missing configuration before claiming work.
-
 The daily Actions workflow uses the same four trigger adapters. The embedding credential belongs to the pending stacked-PR rollout; generation needs `GOOGLE_API_KEY` in the workflow environment's GitHub secrets when enabled. Workflow runs are serialized, and the worker claims one item at a time. Triage and dedup nodes already have a three-attempt LangGraph retry policy, and model clients also retry requests. After those attempts fail, the worker exits unsuccessfully and releases unsettled claims for a later run. Previously published raw items are reconciled before generation. Automatic recovery of abandoned claims and scheduling bounded retries for failed queue records remain database-dependent follow-up work after the schema PRs are reviewed.
 
-Manual integration checks live in `manual_mtp_scraper.py`, `manual_ph_wrapper.py`, and `manual_agent.py`. They use live services only when explicitly run and are excluded from unit-test collection.
+The [MarkTechPost](backend/services/marktechpost_scraper/test_mtp_scraper.py) and [Product Hunt](backend/services/product_hunt_wrapper/test_ph_wrapper.py) integration checks use live services. Missing credentials can cause pytest collection to fail.
 
 If you are only changing the site, you can skip these workflow commands.
 
