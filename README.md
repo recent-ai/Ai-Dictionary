@@ -122,7 +122,7 @@ Apply the [account schema migration](supabase/migrations/20261205173000_manage_a
 psql "postgresql://postgres:your-password@localhost:5432/postgres" --single-transaction --set ON_ERROR_STOP=1 --file supabase/migrations/20261205173000_manage_account_tables.sql
 ```
 
-Use the database from `DATABASE_URL` with the `postgresql://` prefix for `psql`. The migration preserves existing accounts, bookmarks, and likes. The backend uses the table owner's connection so it can access those rows after row-level security is enabled.
+Use the database from `DATABASE_URL` with the `postgresql://` prefix for `psql`. If the URL uses `ssl`, use that value as `sslmode` in the `psql` URL (`?ssl=require` becomes `?sslmode=require`). The migration preserves existing accounts, bookmarks, and likes. The backend uses the table owner's connection so it can access those rows after row-level security is enabled.
 
 Install dependencies and run the API from the repository root:
 
