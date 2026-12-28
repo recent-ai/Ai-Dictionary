@@ -10,7 +10,7 @@ class PipelineItemError(RuntimeError):
 
 
 def is_deterministic_provider_error(error: Exception) -> bool:
-    """Only explicit HTTP 400 input-size limits are item failures.
+    """Only input-size limits (explicit HTTP 400 ones, or HTTP 413) are item failures.
 
     Authentication, missing models, rate limits, server errors, malformed generated
     JSON and unknown bad requests remain retryable. Inspect causes because gate
@@ -22,6 +22,8 @@ def is_deterministic_provider_error(error: Exception) -> bool:
         if isinstance(error, PipelineItemError):
             return True
         status = getattr(error, "status_code", None) or getattr(error, "code", None)
+        if status == 413:
+            return True
         if status == 400:
             body = getattr(error, "body", None) or getattr(error, "details", None)
             if isinstance(body, dict):

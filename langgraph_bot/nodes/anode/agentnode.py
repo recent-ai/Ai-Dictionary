@@ -14,6 +14,9 @@ logger = logging.getLogger(__name__)
 # blow the context window or the token budget.
 # needs to be tuned and tested more here, so we dont miss critical context pieces
 MAX_SOURCE_CHARS = 12000
+# Tavily results are only supporting context; cap them too so the prompt stays
+# under Groq's 8000 tokens-per-minute limit.
+MAX_SEARCH_CHARS = 4000
 
 
 def summary_agent_node(state: State):
@@ -56,7 +59,7 @@ def description_agent_node(state: State):
     {_primary_source(state)}
 
     Additional context from a web search:
-    {state.get("tavily_search_result")}
+    {str(state.get("tavily_search_result"))[:MAX_SEARCH_CHARS]}
 
     The source article is the primary material - the search results are supporting
     context only. Provide a detailed, well-structured description.
